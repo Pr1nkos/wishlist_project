@@ -1,4 +1,5 @@
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
+from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required
 from .models import Wish
 from .forms import CustomUserCreationForm
@@ -7,7 +8,10 @@ from django.contrib import messages
 
 @login_required
 def wishlist(request):
-    editing_wish = request.GET.get('edit')
+    try:
+        editing_wish = int(request.GET['edit'])
+    except (KeyError, ValueError):
+        editing_wish = None
     if request.method == 'POST' and not editing_wish:
         wish_text = request.POST.get('wish_text')
         if wish_text:
@@ -17,25 +21,25 @@ def wishlist(request):
     return render(request, 
                   'wishes/wishlist.html', 
                   {'wishes': wishes,
-                  'editing_wish': int(editing_wish) if editing_wish else None
+                  'editing_wish': editing_wish
                   })
 
 @login_required
+@require_POST
 def delete_wish(request, wish_id):
-    if request.method == 'POST':
-        wish = Wish.objects.get(id=wish_id, user = request.user)
-        wish.delete()
+    wish = get_object_or_404(Wish, pk=wish_id, user=request.user)
+    wish.delete()
     return redirect('wishlist')
 
 @login_required
+@require_POST
 def edit_wish(request, wish_id):
-    if request.method == 'POST':
-        wish = Wish.objects.get(id=wish_id, user = request.user)
-        wish_text = request.POST.get('wish_text')
-        if wish_text:
-            wish.text = wish_text
-            wish.edited_at = timezone.now()
-            wish.save()
+    wish = get_object_or_404(Wish, pk=wish_id, user=request.user)
+    wish_text = request.POST.get('wish_text')
+    if wish_text:
+        wish.text = wish_text
+        wish.edited_at = timezone.now()
+        wish.save()
     return redirect('wishlist')
 
 def register(request):
